@@ -1,0 +1,9 @@
+# MV1 - SQL Server 2025 (Windows Server 2022)
+# Escucha: TCP 1433 (puerto fijo, sin puertos dinamicos), conexiones cifradas (encrypt_option = TRUE)
+# Autenticacion: modo mixto; el login sa esta DESHABILITADO
+# Logins por rol, sin rol de servidor salvo el administrador:
+#   s21_admin      -> sysadmin (solo para el DBA)
+#   s21_api        -> usuario en TeleSaludDB, rol rol_api (SELECT/INSERT/UPDATE puntuales y EXECUTE de 2 procedimientos)
+#   s21_medico, s21_enfermeria, s21_auditor -> roles de base del mismo nombre
+#   s21_backup     -> db_backupoperator
+# Las contrasenas NO estan en este repositorio.

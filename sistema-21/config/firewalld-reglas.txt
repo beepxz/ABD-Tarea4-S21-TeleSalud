@@ -1,0 +1,8 @@
+# Capa 3 - firewall de la MV5 (CentOS Stream 9, zona public)
+# solo las redes del laboratorio llegan a MongoDB (27017) y a la app web (8080)
+sudo firewall-cmd --permanent --zone=public --add-rich-rule='rule family="ipv4" source address="192.168.56.0/24" port port="27017" protocol="tcp" accept'
+sudo firewall-cmd --permanent --zone=public --add-rich-rule='rule family="ipv4" source address="10.0.2.0/24" port port="27017" protocol="tcp" accept'
+sudo firewall-cmd --permanent --zone=public --add-rich-rule='rule family="ipv4" source address="192.168.56.0/24" port port="8080" protocol="tcp" accept'
+sudo firewall-cmd --permanent --zone=public --add-rich-rule='rule family="ipv4" source address="10.0.2.0/24" port port="8080" protocol="tcp" accept'
+sudo firewall-cmd --reload
+# SELinux debe quedar en Enforcing:  getenforce

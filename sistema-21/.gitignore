@@ -1,0 +1,9 @@
+# archivos con secretos que nunca se suben
+.pgpass
+.env
+*.env
+*.pem
+*.key
+keyfile
+*.bak
+secrets/
