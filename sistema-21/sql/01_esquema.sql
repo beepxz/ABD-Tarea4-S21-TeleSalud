@@ -1,121 +1,82 @@
--- 01: esquema del sistema S21 TeleSalud (SQL Server 2025)
--- 7 tablas relacionadas: Convenio, Medico, Paciente, Cita, BitacoraInasistencia,
--- facturacion.Factura y facturacion.Pago
--- ejecutar sobre la base creada en 00_base_y_usuario.sql
-SET NOCOUNT ON
-GO
+-- 01: esquema del sistema S21 TeleSalud en PostgreSQL 16
+-- 7 tablas relacionadas: convenio, medico, paciente, cita, bitacora_inasistencia,
+-- factura y pago (las dos ultimas en el esquema facturacion)
+-- uso: psql -h localhost -U s21_app -d telesalud -v ON_ERROR_STOP=1 -f sql/01_esquema.sql
 
-CREATE TABLE dbo.Convenio (
-    ConvenioID int IDENTITY(1,1) NOT NULL,
-    Nombre nvarchar(80) NOT NULL,
-    Descuento decimal(5,2) NOT NULL,
-    CONSTRAINT PK_Convenio PRIMARY KEY (ConvenioID),
-    CONSTRAINT UQ_Convenio_Nombre UNIQUE (Nombre),
-    CONSTRAINT CK_Convenio_Desc CHECK (Descuento >= 0 AND Descuento <= 100)
+CREATE SCHEMA facturacion;
+
+CREATE TABLE convenio (
+    convenio_id  int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nombre       varchar(80) NOT NULL UNIQUE,
+    descuento    numeric(5,2) NOT NULL CHECK (descuento BETWEEN 0 AND 100)
 );
-GO
 
-CREATE TABLE dbo.Medico (
-    MedicoID int IDENTITY(1,1) NOT NULL,
-    Nombre nvarchar(120) NOT NULL,
-    Especialidad nvarchar(60) NOT NULL,
-    Tarifa decimal(10,2) NOT NULL,
-    Activo bit NOT NULL CONSTRAINT DF_Medico_Activo DEFAULT (1),
-    CONSTRAINT PK_Medico PRIMARY KEY (MedicoID),
-    CONSTRAINT CK_Medico_Tarifa CHECK (Tarifa > 0)
+CREATE TABLE medico (
+    medico_id     int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nombre        varchar(120) NOT NULL,
+    especialidad  varchar(60) NOT NULL,
+    tarifa        numeric(10,2) NOT NULL CHECK (tarifa > 0),
+    activo        boolean NOT NULL DEFAULT true
 );
-GO
 
-CREATE TABLE dbo.Paciente (
-    PacienteID int IDENTITY(1,1) NOT NULL,
-    HC AS (N'HC-' + RIGHT(N'000000' + CONVERT(nvarchar(10), 1000 + PacienteID), 6)) PERSISTED,
-    Nombres nvarchar(80) NOT NULL,
-    Apellidos nvarchar(80) NOT NULL,
-    Nacimiento date NOT NULL,
-    Sexo char(1) NOT NULL,
-    Telefono varchar(15) NULL,
-    Email nvarchar(120) NULL,
-    Ciudad nvarchar(60) NOT NULL,
-    ConvenioID int NOT NULL,
-    Activo bit NOT NULL CONSTRAINT DF_Paciente_Activo DEFAULT (1),
-    CreadoEn datetime2(0) NOT NULL CONSTRAINT DF_Paciente_Creado DEFAULT (SYSDATETIME()),
-    CONSTRAINT PK_Paciente PRIMARY KEY (PacienteID),
-    CONSTRAINT CK_Paciente_Sexo CHECK (Sexo IN ('M', 'F')),
-    CONSTRAINT FK_Paciente_Convenio FOREIGN KEY (ConvenioID) REFERENCES dbo.Convenio (ConvenioID)
+CREATE TABLE paciente (
+    paciente_id  int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    hc           varchar(10) GENERATED ALWAYS AS ('HC-' || lpad((1000 + paciente_id)::text, 6, '0')) STORED,
+    nombres      varchar(80) NOT NULL,
+    apellidos    varchar(80) NOT NULL,
+    nacimiento   date NOT NULL,
+    sexo         char(1) NOT NULL CHECK (sexo IN ('M', 'F')),
+    telefono     varchar(15),
+    email        varchar(120),
+    ciudad       varchar(60) NOT NULL,
+    convenio_id  int NOT NULL REFERENCES convenio (convenio_id),
+    activo       boolean NOT NULL DEFAULT true,
+    creado_en    timestamp(0) NOT NULL DEFAULT now()
 );
-GO
 
-CREATE TABLE dbo.Cita (
-    CitaID int IDENTITY(1,1) NOT NULL,
-    PacienteID int NOT NULL,
-    MedicoID int NOT NULL,
-    FechaHora datetime2(0) NOT NULL,
-    DuracionMin smallint NOT NULL CONSTRAINT DF_Cita_Dur DEFAULT (30),
-    Modalidad nvarchar(20) NOT NULL,
-    Motivo nvarchar(200) NOT NULL,
-    Estado nvarchar(20) NOT NULL CONSTRAINT DF_Cita_Estado DEFAULT (N'Programada'),
-    Sala varchar(30) NULL,
-    CreadaEn datetime2(0) NOT NULL CONSTRAINT DF_Cita_Creada DEFAULT (SYSDATETIME()),
-    CONSTRAINT PK_Cita PRIMARY KEY (CitaID),
-    CONSTRAINT CK_Cita_Dur CHECK (DuracionMin BETWEEN 10 AND 120),
-    CONSTRAINT CK_Cita_Estado CHECK (Estado IN (N'Programada', N'Atendida', N'No asistió', N'Cancelada')),
-    CONSTRAINT CK_Cita_Mod CHECK (Modalidad IN (N'Presencial', N'Videoconsulta')),
-    CONSTRAINT FK_Cita_Paciente FOREIGN KEY (PacienteID) REFERENCES dbo.Paciente (PacienteID),
-    CONSTRAINT FK_Cita_Medico FOREIGN KEY (MedicoID) REFERENCES dbo.Medico (MedicoID)
+CREATE TABLE cita (
+    cita_id       int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    paciente_id   int NOT NULL REFERENCES paciente (paciente_id),
+    medico_id     int NOT NULL REFERENCES medico (medico_id),
+    fecha_hora    timestamp(0) NOT NULL,
+    duracion_min  smallint NOT NULL DEFAULT 30 CHECK (duracion_min BETWEEN 10 AND 120),
+    modalidad     varchar(20) NOT NULL CHECK (modalidad IN ('Presencial', 'Videoconsulta')),
+    motivo        varchar(200) NOT NULL,
+    estado        varchar(20) NOT NULL DEFAULT 'Programada'
+                  CHECK (estado IN ('Programada', 'Atendida', 'No asistió', 'Cancelada')),
+    sala          varchar(30),
+    creada_en     timestamp(0) NOT NULL DEFAULT now()
 );
-GO
-CREATE INDEX IX_Cita_Medico_Fecha ON dbo.Cita (MedicoID, FechaHora);
-CREATE INDEX IX_Cita_Paciente_Fecha ON dbo.Cita (PacienteID, FechaHora);
-CREATE INDEX IX_Cita_Estado_Fecha ON dbo.Cita (Estado, FechaHora);
-GO
+CREATE INDEX ix_cita_medico_fecha ON cita (medico_id, fecha_hora);
+CREATE INDEX ix_cita_paciente_fecha ON cita (paciente_id, fecha_hora);
+CREATE INDEX ix_cita_estado_fecha ON cita (estado, fecha_hora);
 
-CREATE TABLE dbo.BitacoraInasistencia (
-    BitacoraID int IDENTITY(1,1) NOT NULL,
-    CitaID int NOT NULL,
-    Paciente nvarchar(170) NOT NULL,
-    FechaHora datetime2(0) NOT NULL,
-    Registrado datetime2(0) NOT NULL CONSTRAINT DF_Bitacora_Reg DEFAULT (SYSDATETIME()),
-    CONSTRAINT PK_BitacoraInasistencia PRIMARY KEY (BitacoraID),
-    CONSTRAINT FK_Bitacora_Cita FOREIGN KEY (CitaID) REFERENCES dbo.Cita (CitaID)
+CREATE TABLE bitacora_inasistencia (
+    bitacora_id  int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    cita_id      int NOT NULL REFERENCES cita (cita_id),
+    paciente     varchar(170) NOT NULL,
+    fecha_hora   timestamp(0) NOT NULL,
+    registrado   timestamp(0) NOT NULL DEFAULT now()
 );
-GO
 
-CREATE TABLE facturacion.Factura (
-    FacturaID int IDENTITY(1,1) NOT NULL,
-    Numero AS ('001-001-' + RIGHT('000000000' + CONVERT(varchar(12), 1200 + FacturaID), 9)) PERSISTED,
-    CitaID int NOT NULL,
-    PacienteID int NOT NULL,
-    Fecha datetime2(0) NOT NULL CONSTRAINT DF_Factura_Fecha DEFAULT (SYSDATETIME()),
-    Subtotal decimal(10,2) NOT NULL,
-    Descuento decimal(10,2) NOT NULL CONSTRAINT DF_Factura_Desc DEFAULT (0),
-    IVA decimal(10,2) NOT NULL CONSTRAINT DF_Factura_IVA DEFAULT (0),
-    Total decimal(10,2) NOT NULL,
-    Estado nvarchar(15) NOT NULL CONSTRAINT DF_Factura_Estado DEFAULT (N'Pendiente'),
-    CONSTRAINT PK_Factura PRIMARY KEY (FacturaID),
-    CONSTRAINT UQ_Factura_Cita UNIQUE (CitaID),
-    CONSTRAINT CK_Factura_Estado CHECK (Estado IN (N'Pendiente', N'Pagada', N'Anulada')),
-    CONSTRAINT CK_Factura_Total CHECK (Total = Subtotal - Descuento + IVA AND Total >= 0),
-    CONSTRAINT FK_Factura_Cita FOREIGN KEY (CitaID) REFERENCES dbo.Cita (CitaID),
-    CONSTRAINT FK_Factura_Paciente FOREIGN KEY (PacienteID) REFERENCES dbo.Paciente (PacienteID)
+CREATE TABLE facturacion.factura (
+    factura_id   int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    numero       varchar(20) GENERATED ALWAYS AS ('001-001-' || lpad((1200 + factura_id)::text, 9, '0')) STORED,
+    cita_id      int NOT NULL UNIQUE REFERENCES cita (cita_id),
+    paciente_id  int NOT NULL REFERENCES paciente (paciente_id),
+    fecha        timestamp(0) NOT NULL DEFAULT now(),
+    subtotal     numeric(10,2) NOT NULL,
+    descuento    numeric(10,2) NOT NULL DEFAULT 0,
+    iva          numeric(10,2) NOT NULL DEFAULT 0,
+    total        numeric(10,2) NOT NULL,
+    estado       varchar(15) NOT NULL DEFAULT 'Pendiente' CHECK (estado IN ('Pendiente', 'Pagada', 'Anulada')),
+    CONSTRAINT ck_factura_total CHECK (total = subtotal - descuento + iva AND total >= 0)
 );
-GO
 
-CREATE TABLE facturacion.Pago (
-    PagoID int IDENTITY(1,1) NOT NULL,
-    FacturaID int NOT NULL,
-    Fecha datetime2(0) NOT NULL CONSTRAINT DF_Pago_Fecha DEFAULT (SYSDATETIME()),
-    Monto decimal(10,2) NOT NULL,
-    Metodo nvarchar(20) NOT NULL,
-    CONSTRAINT PK_Pago PRIMARY KEY (PagoID),
-    CONSTRAINT CK_Pago_Monto CHECK (Monto > 0),
-    CONSTRAINT CK_Pago_Metodo CHECK (Metodo IN (N'Efectivo', N'Transferencia', N'Tarjeta')),
-    CONSTRAINT FK_Pago_Factura FOREIGN KEY (FacturaID) REFERENCES facturacion.Factura (FacturaID)
+CREATE TABLE facturacion.pago (
+    pago_id     int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    factura_id  int NOT NULL REFERENCES facturacion.factura (factura_id),
+    fecha       timestamp(0) NOT NULL DEFAULT now(),
+    monto       numeric(10,2) NOT NULL CHECK (monto > 0),
+    metodo      varchar(20) NOT NULL CHECK (metodo IN ('Efectivo', 'Transferencia', 'Tarjeta'))
 );
-GO
-
--- permisos minimos del rol de la aplicacion (igual que en TeleSaludDB)
-GRANT SELECT ON dbo.Convenio TO rol_api;
-GRANT SELECT ON dbo.Medico TO rol_api;
-GRANT SELECT, INSERT ON dbo.Paciente TO rol_api;
-GRANT SELECT, UPDATE ON dbo.Cita TO rol_api;
-GO
