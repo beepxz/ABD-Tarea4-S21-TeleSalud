@@ -3,12 +3,16 @@
 Cómo reconstruir la base del sistema en PostgreSQL 16 (MV5, CentOS Stream 9) usando solo este repositorio.
 
 ## Requisitos
-- MV5 con CentOS Stream 9 y PostgreSQL 16 instalado desde PGDG (servicio `postgresql-16`).
+- MV5 con CentOS Stream 9 y PostgreSQL 16 instalado desde PGDG (servicio `postgresql-16`, ver `docs/runbook.md`).
+  En CentOS Stream el repo PGDG usa `$releasever_minor`, que Stream no define; hay que fijar la versión menor una vez:
+  `sudo sed -i 's/rhel-$releasever_major.$releasever_minor/rhel-9.9/' /etc/yum.repos.d/pgdg-redhat-all.repo`
 - Red solo-anfitrión: MV5 = 192.168.56.102, anfitrión = 192.168.56.1.
+- Usuario con sudo en la MV5.
 
 ## Pasos
-1. Descargar el repositorio en la MV5:
+1. Instalar git y descargar el repositorio en la MV5:
    ```bash
+   sudo dnf install -y git
    git clone https://github.com/beepxz/ABD-Tarea4-S21-TeleSalud.git
    cd ABD-Tarea4-S21-TeleSalud/sistema-21
    ```
@@ -18,9 +22,15 @@ Cómo reconstruir la base del sistema en PostgreSQL 16 (MV5, CentOS Stream 9) us
    bash scripts/capa2_hba.sh
    bash scripts/capa3_firewall.sh
    ```
-3. Crear el usuario y la base:
+3. Crear el usuario y la base, y ponerle contraseña (la escribe el administrador, no va en Git):
    ```bash
    sudo -u postgres psql -v ON_ERROR_STOP=1 -f sql/00_rol_y_base.sql
+   sudo -u postgres psql -c '\password s21_app'
+   ```
+   Opcional, para no escribir la clave en cada script: crear `~/.pgpass` (está en `.gitignore`):
+   ```bash
+   read -s -p "Clave de s21_app: " P; echo
+   echo "localhost:5432:telesalud:s21_app:$P" > ~/.pgpass; chmod 600 ~/.pgpass; unset P
    ```
 4. Crear las tablas y cargar los datos:
    ```bash
@@ -39,6 +49,13 @@ Cómo reconstruir la base del sistema en PostgreSQL 16 (MV5, CentOS Stream 9) us
 | bitacora_inasistencia | 1000 |
 | facturacion.factura | 3000 |
 | facturacion.pago | 2000 |
+
+## Correcciones al README después de la prueba de la fase 6
+La base se reconstruyó en la MV5 restaurada desde la instantánea `antes-de-la-base-pg16` siguiendo solo este archivo. Faltaba:
+1. Instalar git: la MV limpia no lo trae (`bash: git: instrucción no encontrada`).
+2. Poner la contraseña de `s21_app` con `\password`: el script 00 crea el rol sin clave y el paso 4 falla con `fe_sendauth: no password supplied`.
+3. Explicar el ajuste de `$releasever_minor` del repo PGDG en CentOS Stream: no se vio en la fase 6 porque la instantánea ya tenía PostgreSQL, pero en la fase 2 `dnf` no encontraba `pgdg-common` sin él.
+4. Opcional: `~/.pgpass` para no escribir la clave en cada script (nunca se sube, está en `.gitignore`).
 
 ## Estructura
 ```

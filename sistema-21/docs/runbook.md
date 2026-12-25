@@ -1,22 +1,34 @@
 # Runbook · S21 TeleSalud
 
-## MV5 · MongoDB (CentOS Stream 9)
+## MV5 · PostgreSQL 16 (CentOS Stream 9) — SGBD de esta práctica
 | Tarea | Comando |
 |---|---|
-| Ver estado | `systemctl status mongod --no-pager` |
-| Iniciar / detener / reiniciar | `sudo systemctl start mongod` · `sudo systemctl stop mongod` · `sudo systemctl restart mongod` |
-| Ver errores recientes | `sudo journalctl -u mongod -n 50 --no-pager` y `sudo tail -n 50 /var/log/mongodb/mongod.log` |
-| ¿Dónde escucha? | `sudo ss -ltnp \| grep 27017` (debe mostrar 127.0.0.1, 10.0.2.4 y 192.168.56.102, nunca 0.0.0.0) |
-| Firewall | `sudo firewall-cmd --list-all` (reglas rich por red de origen) |
+| Ver estado | `systemctl status postgresql-16 --no-pager` |
+| Iniciar / detener / reiniciar | `sudo systemctl start postgresql-16` · `sudo systemctl stop postgresql-16` · `sudo systemctl restart postgresql-16` |
+| Recargar configuración sin cortar sesiones | `sudo -u postgres psql -c "SELECT pg_reload_conf();"` |
+| Ver errores recientes | `sudo journalctl -u postgresql-16 -n 50 --no-pager` y `sudo tail -n 50 /var/lib/pgsql/16/data/log/postgresql-*.log` |
+| ¿Dónde escucha? | `sudo ss -ltnp \| grep 5432` (debe salir 127.0.0.1 y 192.168.56.102, nunca 0.0.0.0) |
+| Reglas de acceso cargadas | `sudo -u postgres psql -c "SELECT * FROM pg_hba_file_rules;"` |
+| Firewall | `sudo firewall-cmd --zone=public --list-rich-rules` |
 | SELinux | `getenforce` (debe decir Enforcing) |
-| Prueba rápida | `mongosh "mongodb://192.168.56.102:27017/?directConnection=true&tls=true&tlsAllowInvalidCertificates=true" -u <usuario> --authenticationDatabase admin` |
+| Prueba desde el anfitrión | DBeaver: 192.168.56.102:5432, base telesalud, usuario s21_app |
 
-## MV1 · SQL Server (Windows Server 2022)
+### Diagnóstico rápido
+- `Connection refused` desde el anfitrión → revisar `ss` (escucha) y `firewall-cmd` (capa 3).
+- `no hay una línea en pg_hba.conf` → la conexión llegó pero no hay regla para ese usuario/base/origen (capa 2). Es lo esperado para `postgres` o para otra base.
+- `fe_sendauth: no password supplied` / `la autentificación password falló` → falta `\password s21_app` o la clave es otra.
+
+## MV5 · MongoDB 8.0 (otro motor del S21)
 | Tarea | Comando |
 |---|---|
-| Ver estado | `Get-Service MSSQLSERVER, SQLSERVERAGENT` o en SSMS: `SELECT * FROM sys.dm_server_services` |
+| Estado / reinicio | `systemctl status mongod --no-pager` · `sudo systemctl restart mongod` |
+| Errores | `sudo journalctl -u mongod -n 50 --no-pager` |
+| Escucha | `sudo ss -ltnp \| grep 27017` |
+
+## MV1 · SQL Server 2025 (Windows Server 2022)
+| Tarea | Comando |
+|---|---|
+| Ver estado | `Get-Service MSSQLSERVER, SQLSERVERAGENT` |
 | Iniciar / detener | `Start-Service MSSQLSERVER` · `Stop-Service MSSQLSERVER` (PowerShell como administrador) |
-| Ver errores | SSMS → Administración → Registros de SQL Server, o `EXEC sp_readerrorlog 0, 1` |
+| Ver errores | `EXEC sp_readerrorlog 0, 1` en SSMS |
 | ¿Dónde escucha? | `netstat -ano \| findstr 1433` |
-| Firewall | `Get-NetFirewallRule -DisplayName "SQL*" \| Get-NetFirewallAddressFilter` |
-| Si cambia la IP (APIPA 169.254.x) | `netsh interface ip set address name="Ethernet 2" static 192.168.56.101 255.255.255.0` |
