@@ -57,6 +57,24 @@ La base se reconstruyó en la MV5 restaurada desde la instantánea `antes-de-la-
 3. Explicar el ajuste de `$releasever_minor` del repo PGDG en CentOS Stream: no se vio en la fase 6 porque la instantánea ya tenía PostgreSQL, pero en la fase 2 `dnf` no encontraba `pgdg-common` sin él.
 4. Opcional: `~/.pgpass` para no escribir la clave en cada script (nunca se sube, está en `.gitignore`).
 
+## Seguridad: usuarios, roles y privilegios (Tarea 6)
+Se ejecuta después de reconstruir la base, como superusuario y desde la carpeta `sistema-21`:
+```bash
+sudo -u postgres psql -d telesalud -v ON_ERROR_STOP=1 -a -f seguridad/10_roles_privilegios.sql
+bash seguridad/aplicar_hba.sh                      # una línea de pg_hba.conf por cuenta
+sudo -u postgres psql -c '\password s21_consulta'  # las claves las escribe el DBA, no van en Git
+sudo -u postgres psql -c '\password s21_respaldo'
+sudo -u postgres psql -c '\password s21_dba'
+sudo -u postgres psql -d telesalud -f seguridad/11_pruebas.sql   # matriz de pruebas y objetos futuros
+sudo -u postgres psql -d telesalud -f seguridad/12_revision.sql  # revisión final
+```
+| Rol (sin login) | Cuenta | Desde | Puede |
+|---|---|---|---|
+| rol_app | s21_app | 192.168.56.1/32 | leer, registrar y actualizar columnas puntuales; sin DELETE ni DDL |
+| rol_consulta | s21_consulta | 192.168.56.1/32 | leer todo menos los datos personales del paciente |
+| rol_respaldo | s21_respaldo | 127.0.0.1/32 | `pg_read_all_data` (solo lectura, para pg_dump) |
+| rol_admin → s21_owner | s21_dba | 127.0.0.1/32 | dueño de los objetos; no es superusuario ni crea roles |
+
 ## Estructura
 ```
 sistema-21/
@@ -72,5 +90,6 @@ sistema-21/
  config/postgresql.fragmento.conf, config/pg_hba.fragmento.conf, config/firewalld-postgresql.txt
  config/sqlserver/, config/mongodb/   configuración de los otros motores del S21
  sqlserver/                   scripts de la base del S21 en SQL Server (MV1)
+ seguridad/                   roles, privilegios, pg_hba por cuenta y prueba de MariaDB (Tarea 6)
  docs/ficha.md  docs/runbook.md
 ```
