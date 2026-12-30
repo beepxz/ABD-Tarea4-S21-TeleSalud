@@ -75,6 +75,14 @@ sudo -u postgres psql -d telesalud -f seguridad/12_revision.sql  # revisión fin
 | rol_respaldo | s21_respaldo | 127.0.0.1/32 | `pg_read_all_data` (solo lectura, para pg_dump) |
 | rol_admin → s21_owner | s21_dba | 127.0.0.1/32 | dueño de los objetos; no es superusuario ni crea roles |
 
+### Parte D: sentencia de la IA en MariaDB 10.11
+En la MV5 se instaló MariaDB 10.11 desde AppStream (`sudo dnf -y module install mariadb:10.11/server`). Las cuentas de prueba se crean bloqueadas y sin clave.
+```bash
+sudo mysql -vvv < seguridad/mariadb_prueba_ia.sql   # SET DEFAULT ROLE ALL TO ... -> ERROR 1064
+sudo mysql -vvv < seguridad/mariadb_correcto.sql    # SET DEFAULT ROLE rol_ventas FOR ... -> Query OK
+```
+`seguridad/mysql8_correcto.sql` tiene la forma válida en MySQL 8.0/8.4 (no se ejecuta en la MV).
+
 ## Estructura
 ```
 sistema-21/
