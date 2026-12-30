@@ -29,6 +29,7 @@ FROM (VALUES
   ('s21_consulta', '1 leer facturas',               'SELECT count(*) FROM facturacion.factura'),
   ('s21_consulta', '2 leer telefono del paciente',  'SELECT telefono FROM paciente'),
   ('s21_consulta', '3 cambiar una cita',            'UPDATE cita SET estado = ''Cancelada'' WHERE cita_id = 1'),
+  ('s21_consulta', '4 leer motivo de la cita',      'SELECT motivo FROM cita'),
   ('s21_respaldo', '1 leer pacientes (respaldo)',   'SELECT count(*) FROM paciente'),
   ('s21_respaldo', '2 borrar pagos',                'DELETE FROM facturacion.pago'),
   ('s21_dba',      '1 crear un indice',             'CREATE INDEX ix_prueba ON paciente (ciudad)'),

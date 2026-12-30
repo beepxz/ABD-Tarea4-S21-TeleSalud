@@ -50,8 +50,10 @@ GRANT INSERT ON bitacora_inasistencia TO rol_app;
 GRANT SELECT, INSERT ON facturacion.factura, facturacion.pago TO rol_app;
 GRANT UPDATE (estado) ON facturacion.factura TO rol_app;
 
--- 6. consulta: lee todo menos los datos personales del paciente
-GRANT SELECT ON convenio, medico, cita TO rol_consulta;
+-- 6. consulta: lee todo menos los datos personales del paciente y el motivo de la cita (dato de salud)
+GRANT SELECT ON convenio, medico TO rol_consulta;
+REVOKE SELECT ON cita FROM rol_consulta;
+GRANT SELECT (cita_id, paciente_id, medico_id, fecha_hora, duracion_min, modalidad, estado, sala, creada_en) ON cita TO rol_consulta;
 GRANT SELECT ON facturacion.factura, facturacion.pago TO rol_consulta;
 GRANT SELECT (paciente_id, hc, sexo, ciudad, convenio_id, activo, creado_en) ON paciente TO rol_consulta;
 GRANT SELECT (bitacora_id, cita_id, fecha_hora, registrado) ON bitacora_inasistencia TO rol_consulta;
