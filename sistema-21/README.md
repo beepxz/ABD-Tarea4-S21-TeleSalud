@@ -71,7 +71,7 @@ sudo -u postgres psql -d telesalud -f seguridad/12_revision.sql  # revisión fin
 | Rol (sin login) | Cuenta | Desde | Puede |
 |---|---|---|---|
 | rol_app | s21_app | 192.168.56.1/32 | leer, registrar y actualizar columnas puntuales; sin DELETE ni DDL |
-| rol_consulta | s21_consulta | 192.168.56.1/32 | leer todo menos los datos personales del paciente |
+| rol_consulta | s21_consulta | 192.168.56.1/32 | leer todo menos los datos personales del paciente y el motivo de la cita |
 | rol_respaldo | s21_respaldo | 127.0.0.1/32 | `pg_read_all_data` (solo lectura, para pg_dump) |
 | rol_admin → s21_owner | s21_dba | 127.0.0.1/32 | dueño de los objetos; no es superusuario ni crea roles |
 
